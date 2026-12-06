@@ -19,17 +19,17 @@ y_sort_enabled = true
 texture = ExtResource("1_wtgmq")
 centered = false
 
-[node name="Player" type="Sprite2D" parent="." unique_id=446664970]
+[node name="Player" type="Sprite2D" parent="." unique_id=446664970 node_paths=PackedStringArray("enemy")]
 position = Vector2(1440.0001, 1159)
 scale = Vector2(0.5653332, 0.5583009)
 texture = ExtResource("2_fc5tb")
 offset = Vector2(0, -680)
 script = ExtResource("3_nhcmu")
+enemy = NodePath("../Enemy")
 idle_texture = ExtResource("2_fc5tb")
 idle_breath_texture = ExtResource("4_ctbpv")
 walk_texture = ExtResource("4_xubq6")
 idle_interval = 0.8
-perspective_slope = -1.0
 
 [node name="Enemy" type="Sprite2D" parent="." unique_id=1663325876 node_paths=PackedStringArray("player")]
 modulate = Color(0.62, 0.8606667, 1, 1)
@@ -40,16 +40,16 @@ offset = Vector2(0, -680)
 flip_h = true
 script = ExtResource("6_ki6i1")
 player = NodePath("../Player")
-idle_texture = ExtResource("2_fc5tb")
-idle_breath_texture = ExtResource("4_ctbpv")
-walk_texture = ExtResource("4_xubq6")
 shomen_uchi_raise_texture = ExtResource("7_1f8f2")
 shomen_uchi_charge_texture = ExtResource("8_fp8vl")
 shomen_uchi_cut_texture = ExtResource("8_jrnif")
 shomen_uchi_retract_texture = ExtResource("9_fp8vl")
-idle_interval = 0.8
-shomen_uchi_step_distance = 130.0
+shomen_uchi_step_distance = 140.0
 shomen_uchi_raise_duration = 0.25
+idle_texture = ExtResource("2_fc5tb")
+idle_breath_texture = ExtResource("4_ctbpv")
+walk_texture = ExtResource("4_xubq6")
+idle_interval = 0.8
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1270025706 node_paths=PackedStringArray("player", "enemy")]
 position = Vector2(1440.0001, 1159)

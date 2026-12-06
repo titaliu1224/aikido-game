@@ -1,0 +1,96 @@
+class_name TatamiCharacter
+extends Sprite2D
+
+# Base stance and movement textures
+@export var idle_texture: Texture2D
+@export var idle_breath_texture: Texture2D
+@export var walk_texture: Texture2D
+
+# Movement and 3-lane tatami settings
+@export var move_speed: float = 350.0
+@export var step_interval: float = 0.3
+@export var idle_interval: float = 0.60
+@export var lane_switch_duration: float = 0.18
+@export var perspective_slope: float = -1
+
+
+# Shared tatami lane coordinates and dojo horizontal bounds
+@export var lane_y_positions: Array[float] = [858.0, 987.0, 1145.0]
+@export var lane_scales: Array[float] = [0.4, 0.5, 0.6]
+@export var y_offset: float = 0.0  # Fine-tune depth sorting (e.g., -1.0 keeps enemy behind player)
+@export var min_x: float = 200.0
+@export var max_x: float = 3800.0
+
+var current_lane: int = 1
+var anim_timer: float = 0.0
+var anim_toggle: bool = false
+
+# Smooth horizontal perspective shift tracking
+var pending_shift_x: float = 0.0
+var shift_speed_x: float = 0.0
+var _lane_tween: Tween
+
+func _ready() -> void:
+	if idle_texture:
+		texture = idle_texture
+	position.y = lane_y_positions[current_lane] + y_offset
+	scale = Vector2.ONE * lane_scales[current_lane]
+
+func _process(delta: float) -> void:
+	_apply_perspective_shift(delta)
+
+func is_switching_lane() -> bool:
+	return not is_zero_approx(pending_shift_x)
+
+func _apply_perspective_shift(delta: float) -> void:
+	if is_zero_approx(pending_shift_x):
+		return
+
+	var step_x := shift_speed_x * delta
+	if absf(step_x) >= absf(pending_shift_x):
+		position.x += pending_shift_x
+		pending_shift_x = 0.0
+		shift_speed_x = 0.0
+	else:
+		position.x += step_x
+		pending_shift_x -= step_x
+
+func change_lane(direction: int) -> void:
+	var target_lane := clampi(current_lane + direction, 0, lane_y_positions.size() - 1)
+	if target_lane == current_lane:
+		return
+
+	var delta_y := lane_y_positions[target_lane] - lane_y_positions[current_lane]
+	pending_shift_x += delta_y * perspective_slope
+	shift_speed_x = pending_shift_x / lane_switch_duration
+	current_lane = target_lane
+
+	if walk_texture:
+		texture = walk_texture
+
+	if _lane_tween and _lane_tween.is_valid():
+		_lane_tween.kill()
+
+	_lane_tween = create_tween().set_parallel(true)
+	_lane_tween.tween_property(self, "position:y", lane_y_positions[current_lane] + y_offset, lane_switch_duration).set_trans(Tween.TRANS_SINE)
+	_lane_tween.tween_property(self, "scale", Vector2.ONE * lane_scales[current_lane], lane_switch_duration)
+
+func _play_walk(delta: float) -> void:
+	anim_timer += delta
+	if anim_timer >= step_interval:
+		anim_timer = 0.0
+		anim_toggle = !anim_toggle
+		texture = walk_texture if anim_toggle else idle_texture
+
+func _play_idle_breath(delta: float) -> void:
+	anim_timer += delta
+	if anim_timer >= idle_interval:
+		anim_timer = 0.0
+		anim_toggle = !anim_toggle
+		if anim_toggle and idle_breath_texture:
+			texture = idle_breath_texture
+		elif idle_texture:
+			texture = idle_texture
+
+func _clamp_dojo_x() -> void:
+	position.x = clampf(position.x, min_x, max_x)
