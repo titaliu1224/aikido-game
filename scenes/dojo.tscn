@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://c526op1pav0rr"]
+
+[ext_resource type="Texture2D" uid="uid://l7tf2obc5vi6" path="res://assets/dojo_background.PNG" id="1_wtgmq"]
+[ext_resource type="Texture2D" uid="uid://dntgswn2qyjry" path="res://assets/left_hanmi.PNG" id="2_fc5tb"]
+
+[node name="Dojo" type="Node2D" unique_id=206982452]
+
+[node name="DojoBackground" type="Sprite2D" parent="." unique_id=973314870]
+texture = ExtResource("1_wtgmq")
+centered = false
+
+[node name="Player" type="Sprite2D" parent="." unique_id=446664970]
+position = Vector2(1487, 595)
+scale = Vector2(0.57656246, 0.57656246)
+texture = ExtResource("2_fc5tb")
+
+[node name="Camera2D" type="Camera2D" parent="Player" unique_id=1270025706]
+limit_left = 0
+limit_top = 0
+limit_right = 4000
+limit_bottom = 1200
