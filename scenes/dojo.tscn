@@ -5,7 +5,11 @@
 [ext_resource type="Script" uid="uid://dit0op5wi6fyo" path="res://scripts/player.gd" id="3_nhcmu"]
 [ext_resource type="Texture2D" uid="uid://v1eht6nvywo5" path="res://assets/left_hanmi_2.PNG" id="4_ctbpv"]
 [ext_resource type="Texture2D" uid="uid://d2ivaaobv3feu" path="res://assets/left_moving.PNG" id="4_xubq6"]
-[ext_resource type="Script" uid="uid://lgp0yxvm837y" path="res://scenes/camera_2d.gd" id="6_5loas"]
+[ext_resource type="Script" uid="uid://r3kn252y7prh" path="res://scripts/enemy.gd" id="6_ki6i1"]
+[ext_resource type="Texture2D" uid="uid://fetittp1m1oo" path="res://assets/shomen_1.PNG" id="7_1f8f2"]
+[ext_resource type="Texture2D" uid="uid://jibyf8ja3mul" path="res://assets/shomen_2.PNG" id="8_jrnif"]
+[ext_resource type="Texture2D" uid="uid://y3w7pqign06f" path="res://assets/shomen_3.PNG" id="9_fp8vl"]
+[ext_resource type="Script" uid="uid://lgp0yxvm837y" path="res://scripts/camera_2d.gd" id="10_ugd03"]
 
 [node name="Dojo" type="Node2D" unique_id=206982452]
 y_sort_enabled = true
@@ -26,12 +30,22 @@ walk_texture = ExtResource("4_xubq6")
 idle_interval = 0.8
 perspective_slope = -1.0
 
-[node name="Enemy" type="Sprite2D" parent="." unique_id=1663325876]
+[node name="Enemy" type="Sprite2D" parent="." unique_id=1663325876 node_paths=PackedStringArray("player")]
+modulate = Color(0.62, 0.8606667, 1, 1)
 position = Vector2(2750, 987)
 scale = Vector2(0.5, 0.494)
 texture = ExtResource("2_fc5tb")
 offset = Vector2(0, -680)
 flip_h = true
+script = ExtResource("6_ki6i1")
+player = NodePath("../Player")
+idle_texture = ExtResource("2_fc5tb")
+idle_breath_texture = ExtResource("4_ctbpv")
+walk_texture = ExtResource("4_xubq6")
+attack_windup_texture = ExtResource("7_1f8f2")
+attack_strike_texture = ExtResource("8_jrnif")
+attack_followthrough_texture = ExtResource("9_fp8vl")
+idle_interval = 0.8
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1270025706 node_paths=PackedStringArray("player", "enemy")]
 position = Vector2(1440.0001, 1159)
@@ -40,6 +54,6 @@ limit_left = 0
 limit_top = 0
 limit_right = 4000
 limit_bottom = 1200
-script = ExtResource("6_5loas")
+script = ExtResource("10_ugd03")
 player = NodePath("../Player")
 enemy = NodePath("../Enemy")
