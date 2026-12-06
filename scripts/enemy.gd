@@ -1,31 +1,35 @@
 extends Sprite2D
 
-enum State { APPROACH, TELEGRAPH, STRIKE, RECOVER }
+enum State { APPROACH, SHOMEN_UCHI_TELEGRAPH, SHOMEN_UCHI_CUT, RECOVER }
 
-# 1. Target and texture settings (assign in Inspector)
+# 1. Target and base movement textures (assign in Inspector)
 @export var player: Node2D
 @export var idle_texture: Texture2D
 @export var idle_breath_texture: Texture2D
 @export var walk_texture: Texture2D
-@export var attack_windup_texture: Texture2D        # Frame 1: Raising hands (telegraph)
-@export var attack_strike_texture: Texture2D        # Frame 2: Strike landing at shoulder level
-@export var attack_followthrough_texture: Texture2D # Frame 3: Follow-through / retracting pose
 
-# 2. Movement and 3-lane tatami settings (match player.gd)
+# 2. Shomen-uchi 4-frame sequence textures (assign in Inspector)
+@export var shomen_uchi_raise_texture: Texture2D    # Frame 1: Raising hands
+@export var shomen_uchi_charge_texture: Texture2D   # Frame 2: Holding / charging at the top
+@export var shomen_uchi_cut_texture: Texture2D      # Frame 3: Downward cut landing at shoulder level
+@export var shomen_uchi_retract_texture: Texture2D  # Frame 4: Stepping forward and retracting hands
+
+# 3. Movement and 3-lane tatami settings (match player.gd)
 @export var move_speed: float = 200.0
 @export var step_interval: float = 0.22
 @export var idle_interval: float = 0.60
 @export var lane_switch_duration: float = 0.22
 @export var perspective_slope: float = -0.35
 
-# 3. Combat and telegraph timing settings
-@export var min_attack_distance: float = 180.0   # Minimum spacing so enemy doesn't overlap player
-@export var attack_range: float = 320.0
-@export var strike_step_distance: float = 65.0   # Forward step distance between Frame 2 and Frame 3
-@export var telegraph_duration: float = 1.10     # Warning duration before strike lands
-@export var strike_duration: float = 0.25        # Hold duration for the main strike pose (Frame 2)
-@export var followthrough_duration: float = 0.25 # Hold duration for the retracting pose (Frame 3)
-@export var recover_duration: float = 0.90       # Total cooldown before next action
+# 4. Shomen-uchi timing and spacing settings
+@export var min_maai_distance: float = 180.0          # Minimum spacing (maai) so enemy doesn't overlap player
+@export var shomen_uchi_range: float = 320.0          # Effective horizontal reach of Shomen-uchi
+@export var shomen_uchi_step_distance: float = 65.0   # Forward step distance between Frame 3 and Frame 4
+@export var shomen_uchi_raise_duration: float = 0.35  # Frame 1 duration (raising hands)
+@export var shomen_uchi_charge_duration: float = 0.75 # Frame 2 duration (holding before cut)
+@export var shomen_uchi_cut_duration: float = 0.25    # Frame 3 duration (main downward cut)
+@export var shomen_uchi_retract_duration: float = 0.25# Frame 4 duration (retracting pose)
+@export var recover_duration: float = 0.90            # Total cooldown before next action
 
 # Y-positions set 1px lower (higher up on screen) than player's [856, 987, 1145] so player always renders in front
 var lane_y_positions: Array[float] = [855.0, 986.0, 1144.0]
@@ -60,7 +64,7 @@ func _setup_warning_visuals() -> void:
 	warning_bg.visible = false
 	add_child(warning_bg)
 
-	# Create inner fill bar that expands as the strike approaches
+	# Create inner fill bar that expands as the cut approaches
 	warning_fill = Polygon2D.new()
 	warning_fill.color = Color(0.95, 0.15, 0.15, 0.45)
 	warning_fill.show_behind_parent = true
@@ -73,10 +77,10 @@ func _process(delta: float) -> void:
 	match state:
 		State.APPROACH:
 			_process_approach(delta)
-		State.TELEGRAPH:
-			_process_telegraph(delta)
-		State.STRIKE:
-			_process_strike(delta)
+		State.SHOMEN_UCHI_TELEGRAPH:
+			_process_shomen_uchi_telegraph(delta)
+		State.SHOMEN_UCHI_CUT:
+			_process_shomen_uchi_cut(delta)
 		State.RECOVER:
 			_process_recover(delta)
 
@@ -113,34 +117,37 @@ func _process_approach(delta: float) -> void:
 	var dist_x := position.x - player.position.x
 	var abs_dist := absf(dist_x)
 
-	if abs_dist > attack_range * 0.85:
-		# Walk toward the player until within attack range
+	if abs_dist > shomen_uchi_range * 0.85:
+		# Walk toward the player until within Shomen-uchi range
 		var move_dir := -1.0 if dist_x > 0 else 1.0
 		position.x += move_dir * move_speed * delta
 		_play_walk(delta)
-	elif abs_dist < min_attack_distance:
+	elif abs_dist < min_maai_distance:
 		# Step back slightly to maintain proper combat spacing (maai)
 		var back_dir := 1.0 if dist_x >= 0 else -1.0
 		position.x += back_dir * (move_speed * 0.85) * delta
 		_play_walk(delta)
 	elif player_lane == current_lane and is_zero_approx(pending_shift_x):
-		# Enter Shomen-uchi wind-up and show red warning line
-		_enter_telegraph()
+		# Begin Shomen-uchi sequence
+		_enter_shomen_uchi_telegraph()
 	else:
 		_play_idle_breath(delta)
 
-func _enter_telegraph() -> void:
+func _enter_shomen_uchi_telegraph() -> void:
 	_face_player()
-	state = State.TELEGRAPH
+	state = State.SHOMEN_UCHI_TELEGRAPH
 	state_timer = 0.0
-	if attack_windup_texture:
-		texture = attack_windup_texture
+
+	# Frame 1: Raising hands
+	if shomen_uchi_raise_texture:
+		texture = shomen_uchi_raise_texture
+
 	warning_bg.visible = true
 	warning_fill.visible = true
 	_update_warning_polygons(0.0)
 
-func _process_telegraph(delta: float) -> void:
-	# Cancel attack if the player crossed behind the enemy during wind-up
+func _process_shomen_uchi_telegraph(delta: float) -> void:
+	# Cancel Shomen-uchi if the player crossed behind the enemy during wind-up
 	if player:
 		var facing_sign := -1.0 if flip_h else 1.0
 		var rel_x := (player.position.x - position.x) * facing_sign
@@ -151,46 +158,53 @@ func _process_telegraph(delta: float) -> void:
 			return
 
 	state_timer += delta
-	var progress := clampf(state_timer / telegraph_duration, 0.0, 1.0)
+
+	# Transition sequentially from Frame 1 (raise) to Frame 2 (charge hold)
+	if state_timer >= shomen_uchi_raise_duration and shomen_uchi_charge_texture:
+		texture = shomen_uchi_charge_texture
+
+	var total_telegraph := shomen_uchi_raise_duration + shomen_uchi_charge_duration
+	var progress := clampf(state_timer / total_telegraph, 0.0, 1.0)
 	_update_warning_polygons(progress)
 
-	if state_timer >= telegraph_duration:
-		_enter_strike()
+	if state_timer >= total_telegraph:
+		_enter_shomen_uchi_cut()
 
-func _enter_strike() -> void:
-	state = State.STRIKE
+func _enter_shomen_uchi_cut() -> void:
+	state = State.SHOMEN_UCHI_CUT
 	state_timer = 0.0
 	warning_bg.visible = false
 	warning_fill.visible = false
 
-	# Show Frame 2: Strike landing at shoulder level
-	if attack_strike_texture:
-		texture = attack_strike_texture
+	# Frame 3: Downward cut landing at shoulder level
+	if shomen_uchi_cut_texture:
+		texture = shomen_uchi_cut_texture
 
-	# Check if the player is still in the danger zone upon impact
+	# Check if the player is still in the Shomen-uchi danger zone upon impact
 	if player:
 		var player_lane: int = player.get("current_lane") if player.get("current_lane") != null else -1
 		var facing_sign := -1.0 if flip_h else 1.0
 		var rel_x := (player.position.x - position.x) * facing_sign
-		if player_lane == current_lane and rel_x >= -20.0 and rel_x <= attack_range:
+		if player_lane == current_lane and rel_x >= -20.0 and rel_x <= shomen_uchi_range:
 			print("HIT! Player caught by Shomen-uchi.")
 		else:
-			print("DODGED! Player stepped off the attack line.")
+			print("DODGED! Player stepped off the Shomen-uchi line.")
 
-func _process_strike(delta: float) -> void:
+func _process_shomen_uchi_cut(delta: float) -> void:
 	state_timer += delta
-	if state_timer >= strike_duration:
+	if state_timer >= shomen_uchi_cut_duration:
 		state = State.RECOVER
 		state_timer = 0.0
-		# Transition to Frame 3: Follow-through / retracting pose
-		if attack_followthrough_texture:
-			texture = attack_followthrough_texture
+
+		# Frame 4: Retracting pose
+		if shomen_uchi_retract_texture:
+			texture = shomen_uchi_retract_texture
 		elif idle_texture:
 			texture = idle_texture
 
-		# Step forward along facing direction, stopping before passing through the player
+		# Step forward along facing direction between Frame 3 and Frame 4 without passing through player
 		var facing_sign := -1.0 if flip_h else 1.0
-		var step_dist := strike_step_distance
+		var step_dist := shomen_uchi_step_distance
 		if player:
 			var dist_to_player := (player.position.x - position.x) * facing_sign
 			if dist_to_player > 0.0:
@@ -202,8 +216,8 @@ func _process_strike(delta: float) -> void:
 
 func _process_recover(delta: float) -> void:
 	state_timer += delta
-	# Hold the retracting pose briefly before returning to idle breathing
-	if state_timer >= followthrough_duration:
+	# Hold Frame 4 (retracting pose) briefly before returning to idle breathing
+	if state_timer >= shomen_uchi_retract_duration:
 		_play_idle_breath(delta)
 
 	if state_timer >= recover_duration:
@@ -212,7 +226,7 @@ func _process_recover(delta: float) -> void:
 func _update_warning_polygons(progress: float) -> void:
 	# Convert world dimensions to local node coordinates (accounting for lane scale)
 	var facing_sign := -1.0 if flip_h else 1.0
-	var local_len := (attack_range * facing_sign) / scale.x
+	var local_len := (shomen_uchi_range * facing_sign) / scale.x
 	var local_half_h := 42.0 / scale.y
 	var slant_x := (-local_half_h * perspective_slope)
 

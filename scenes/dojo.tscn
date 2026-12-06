@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://d2ivaaobv3feu" path="res://assets/left_moving.PNG" id="4_xubq6"]
 [ext_resource type="Script" uid="uid://r3kn252y7prh" path="res://scripts/enemy.gd" id="6_ki6i1"]
 [ext_resource type="Texture2D" uid="uid://fetittp1m1oo" path="res://assets/shomen_1.PNG" id="7_1f8f2"]
+[ext_resource type="Texture2D" uid="uid://cfk6p71iqk2v5" path="res://assets/shomen_charge.PNG" id="8_fp8vl"]
 [ext_resource type="Texture2D" uid="uid://jibyf8ja3mul" path="res://assets/shomen_2.PNG" id="8_jrnif"]
 [ext_resource type="Texture2D" uid="uid://y3w7pqign06f" path="res://assets/shomen_3.PNG" id="9_fp8vl"]
 [ext_resource type="Script" uid="uid://lgp0yxvm837y" path="res://scripts/camera_2d.gd" id="10_ugd03"]
@@ -42,10 +43,13 @@ player = NodePath("../Player")
 idle_texture = ExtResource("2_fc5tb")
 idle_breath_texture = ExtResource("4_ctbpv")
 walk_texture = ExtResource("4_xubq6")
-attack_windup_texture = ExtResource("7_1f8f2")
-attack_strike_texture = ExtResource("8_jrnif")
-attack_followthrough_texture = ExtResource("9_fp8vl")
+shomen_uchi_raise_texture = ExtResource("7_1f8f2")
+shomen_uchi_charge_texture = ExtResource("8_fp8vl")
+shomen_uchi_cut_texture = ExtResource("8_jrnif")
+shomen_uchi_retract_texture = ExtResource("9_fp8vl")
 idle_interval = 0.8
+shomen_uchi_step_distance = 130.0
+shomen_uchi_raise_duration = 0.25
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1270025706 node_paths=PackedStringArray("player", "enemy")]
 position = Vector2(1440.0001, 1159)
