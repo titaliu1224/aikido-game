@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://dntgswn2qyjry" path="res://assets/Player/left_hanmi.PNG" id="2_vb7i1"]
 [ext_resource type="Script" uid="uid://dit0op5wi6fyo" path="res://scripts/player.gd" id="3_nhcmu"]
 [ext_resource type="Texture2D" uid="uid://v1eht6nvywo5" path="res://assets/Player/left_hanmi_2.PNG" id="4_q2j0b"]
-[ext_resource type="Texture2D" uid="uid://d2ivaaobv3feu" path="res://assets/Player/left_moving.PNG" id="5_ialek"]
+[ext_resource type="Texture2D" uid="uid://cgxyii64xuing" path="res://assets/Player/left_walking.PNG" id="5_vb7i1"]
 [ext_resource type="Texture2D" uid="uid://6j5gj3xsnwie" path="res://assets/enemy/left_hanmi.PNG" id="6_4i75y"]
 [ext_resource type="Script" uid="uid://r3kn252y7prh" path="res://scripts/enemy.gd" id="6_ki6i1"]
 [ext_resource type="Texture2D" uid="uid://bnujbt3qodi05" path="res://assets/enemy/shomen1.PNG" id="7_vb7i1"]
@@ -13,7 +13,7 @@
 [ext_resource type="Texture2D" uid="uid://b3bosv77es7ha" path="res://assets/enemy/shomen4.PNG" id="10_4i75y"]
 [ext_resource type="Script" uid="uid://lgp0yxvm837y" path="res://scripts/camera_2d.gd" id="10_ugd03"]
 [ext_resource type="Texture2D" uid="uid://belyvcliaqvgn" path="res://assets/enemy/left_hanmi_breath.PNG" id="12_vb7i1"]
-[ext_resource type="Texture2D" uid="uid://dku57jqfv0ffh" path="res://assets/enemy/left_walking.PNG" id="13_q2j0b"]
+[ext_resource type="Texture2D" uid="uid://cit8q7er1ohqb" path="res://assets/enemy/left_walking.PNG" id="13_q2j0b"]
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_ialek"]
 load_path = "res://.godot/imported/left_hanmi.PNG-88da57d60b3ba2bf9a240390b95e71a5.ctex"
@@ -34,7 +34,7 @@ script = ExtResource("3_nhcmu")
 enemy = NodePath("../Enemy")
 idle_texture = ExtResource("2_vb7i1")
 idle_breath_texture = ExtResource("4_q2j0b")
-walk_texture = ExtResource("5_ialek")
+walk_texture = ExtResource("5_vb7i1")
 idle_interval = 0.8
 
 [node name="Enemy" type="Sprite2D" parent="." unique_id=1663325876 node_paths=PackedStringArray("player")]
@@ -56,8 +56,6 @@ shomen_uchi_raise_duration = 0.25
 idle_texture = ExtResource("6_4i75y")
 idle_breath_texture = ExtResource("12_vb7i1")
 walk_texture = ExtResource("13_q2j0b")
-move_speed = 400.0
-step_interval = 0.5
 idle_interval = 0.8
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1270025706 node_paths=PackedStringArray("player", "enemy")]
