@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dntgswn2qyjry"
-path="res://.godot/imported/left_hanmi.PNG-a758749911610b9fedcec84ec0d10462.ctex"
+uid="uid://d2ivaaobv3feu"
+path="res://.godot/imported/left_moving.PNG-d1db2ee124804e36a23d02b9f3100e91.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/left_hanmi.PNG"
-dest_files=["res://.godot/imported/left_hanmi.PNG-a758749911610b9fedcec84ec0d10462.ctex"]
+source_file="res://assets/Player/left_moving.PNG"
+dest_files=["res://.godot/imported/left_moving.PNG-d1db2ee124804e36a23d02b9f3100e91.ctex"]
 
 [params]
 

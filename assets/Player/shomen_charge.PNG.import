@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://fetittp1m1oo"
-path="res://.godot/imported/shomen_1.PNG-901d0ed579b17f3b16c2ac03789fc08f.ctex"
+uid="uid://cfk6p71iqk2v5"
+path="res://.godot/imported/shomen_charge.PNG-b2989a4c1170245081ffc980ef688935.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/shomen_1.PNG"
-dest_files=["res://.godot/imported/shomen_1.PNG-901d0ed579b17f3b16c2ac03789fc08f.ctex"]
+source_file="res://assets/Player/shomen_charge.PNG"
+dest_files=["res://.godot/imported/shomen_charge.PNG-b2989a4c1170245081ffc980ef688935.ctex"]
 
 [params]
 
