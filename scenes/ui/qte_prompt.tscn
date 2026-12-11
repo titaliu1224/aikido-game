@@ -1,0 +1,17 @@
+[gd_scene format=3 uid="uid://bno1a4imtlxn4"]
+
+[ext_resource type="Script" uid="uid://d25o846fjnyf8" path="res://scripts/ui/qte_prompt.gd" id="1_gp7ck"]
+
+[node name="QtePrompt" type="Control" unique_id=2058359810]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_gp7ck")
+
+[node name="KeyContainer" type="HBoxContainer" parent="." unique_id=180132224]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0

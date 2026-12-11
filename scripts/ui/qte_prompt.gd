@@ -1,0 +1,137 @@
+class_name QtePrompt
+extends Control
+
+@export var key_box_size: Vector2 = Vector2(52.0, 52.0)
+@export var key_font_size: int = 22
+@export var ring_width: float = 5.0
+@export var ring_padding: float = 4.0  # Gap between key circle and countdown ring
+
+# Optional custom StyleBoxTexture for hand-drawn UI later
+@export var style_pending: StyleBox
+@export var style_active: StyleBox
+@export var style_done: StyleBox
+
+@onready var key_container: HBoxContainer = $KeyContainer
+
+var _boxes: Array[PanelContainer] = []
+var _labels: Array[Label] = []
+var _rings: Array[RadialTimerRing] = []
+var _active_step: int = 0
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	size = Vector2.ZERO
+
+	key_container.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	key_container.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	key_container.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	key_container.add_theme_constant_override("separation", 18)
+	key_container.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	_ensure_default_styles()
+	visible = false
+
+func setup(keys: Array[Key], current_step: int = 0) -> void:
+	for child in key_container.get_children():
+		child.queue_free()
+	_boxes.clear()
+	_labels.clear()
+	_rings.clear()
+
+	for key in keys:
+		var panel := PanelContainer.new()
+		panel.custom_minimum_size = key_box_size
+		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var lbl := Label.new()
+		lbl.text = OS.get_keycode_string(key)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", key_font_size)
+
+		var ring := RadialTimerRing.new()
+		ring.ring_width = ring_width
+		ring.ring_padding = ring_padding
+		ring.visible = false
+
+		panel.add_child(lbl)
+		panel.add_child(ring)
+		key_container.add_child(panel)
+
+		_boxes.append(panel)
+		_labels.append(lbl)
+		_rings.append(ring)
+
+	set_current_step(current_step)
+	visible = true
+
+func set_current_step(step: int) -> void:
+	_active_step = step
+	for i in range(_boxes.size()):
+		if i < step:
+			_boxes[i].add_theme_stylebox_override("panel", style_done)
+			_labels[i].modulate = Color(0.55, 0.95, 0.65)
+			_rings[i].visible = false
+		elif i == step:
+			_boxes[i].add_theme_stylebox_override("panel", style_active)
+			_labels[i].modulate = Color(1.0, 0.95, 0.75)
+			_rings[i].visible = true
+			_rings[i].set_progress(1.0)
+		else:
+			_boxes[i].add_theme_stylebox_override("panel", style_pending)
+			_labels[i].modulate = Color(0.85, 0.85, 0.85, 0.75)
+			_rings[i].visible = false
+
+func update_progress(progress: float) -> void:
+	if _active_step >= 0 and _active_step < _rings.size():
+		_rings[_active_step].set_progress(progress)
+
+func hide_prompt() -> void:
+	visible = false
+
+func _ensure_default_styles() -> void:
+	var radius := int(minf(key_box_size.x, key_box_size.y) * 0.5)
+	if not style_pending:
+		style_pending = _make_circle_style(Color(0.14, 0.14, 0.16, 0.82), Color(0.7, 0.7, 0.7, 0.5), radius)
+	if not style_active:
+		style_active = _make_circle_style(Color(0.24, 0.20, 0.12, 0.92), Color(1.0, 0.82, 0.25, 0.4), radius)
+	if not style_done:
+		style_done = _make_circle_style(Color(0.18, 0.45, 0.25, 0.90), Color(0.45, 0.95, 0.55, 0.95), radius)
+
+func _make_circle_style(bg: Color, border: Color, radius: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(radius)
+	return sb
+
+
+class RadialTimerRing extends Control:
+	var progress: float = 1.0
+	var ring_width: float = 5.0
+	var ring_padding: float = 4.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	func set_progress(value: float) -> void:
+		progress = clampf(value, 0.0, 1.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		var center: Vector2 = size * 0.5
+		var radius: float = minf(size.x, size.y) * 0.5 + ring_padding
+
+		# Subtle dark track ring
+		draw_arc(center, radius, 0.0, TAU, 48, Color(0.1, 0.1, 0.12, 0.55), ring_width, true)
+
+		if progress <= 0.001:
+			return
+
+		# Countdown arc starting from 12 o'clock (-PI / 2)
+		var start_angle: float = -PI * 0.5
+		var end_angle: float = start_angle + TAU * progress
+		var arc_color := Color(1.0, 0.82, 0.25) if progress > 0.35 else Color(0.95, 0.28, 0.22)
+		draw_arc(center, radius, start_angle, end_angle, 48, arc_color, ring_width, true)

@@ -1,8 +1,6 @@
 class_name Player
 extends TatamiCharacter
 
-signal technique_requested(technique_name: StringName)
-
 @export var enemy: TatamiCharacter
 
 var was_moving: bool = false
@@ -47,12 +45,6 @@ func _face_enemy() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_performing_technique:
 		return
-
-	# Request Irimi-nage from CombatManager when pressing W + J
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_J:
-		if Input.is_key_pressed(KEY_W) or Input.is_action_pressed("ui_up"):
-			technique_requested.emit(&"irimi_nage")
-			return
 
 	if event.is_action_pressed("ui_up") or (event is InputEventKey and event.pressed and event.keycode == KEY_W):
 		change_lane(-1)

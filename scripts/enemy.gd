@@ -282,3 +282,12 @@ func _update_warning_polygons(progress: float) -> void:
 		Vector2(-slant_x, local_half_h)
 	])
 	
+func cancel_paired_technique() -> void:
+	visible = true
+	state = State.RECOVER
+	state_timer = 0.0
+	anim_timer = 0.0
+	anim_toggle = false
+	if idle_texture:
+		texture = idle_texture
+	

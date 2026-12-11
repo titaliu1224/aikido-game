@@ -20,6 +20,12 @@ extends Sprite2D
 @export var min_x: float = 200.0
 @export var max_x: float = 3800.0
 
+var _pre_switch_lane: int = 1
+var _pre_switch_pos: Vector2 = Vector2.ZERO
+var _pre_switch_scale: Vector2 = Vector2.ONE
+var _pre_switch_z_index: int = 0
+var _lane_switch_start_msec: int = 0
+
 var current_lane: int = 1
 var anim_timer: float = 0.0
 var anim_toggle: bool = false
@@ -55,6 +61,21 @@ func cancel_lane_switch() -> void:
 		_lane_tween.kill()
 	position.y = lane_y_positions[current_lane] + y_offset
 	scale = Vector2.ONE * lane_scales[current_lane]
+	
+func can_cancel_lane_switch(window_sec: float) -> bool:
+	if not is_switching_lane():
+		return false
+	var elapsed_sec: float = float(Time.get_ticks_msec() - _lane_switch_start_msec) / 1000.0
+	return elapsed_sec <= window_sec
+
+func revert_lane_switch() -> void:
+	if not is_switching_lane():
+		return
+	cancel_lane_switch()
+	current_lane = _pre_switch_lane
+	position = _pre_switch_pos
+	scale = _pre_switch_scale
+	z_index = _pre_switch_z_index
 
 func _apply_perspective_shift(delta: float) -> void:
 	if is_zero_approx(pending_shift_x):

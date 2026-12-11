@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="TechniqueData" format=3 uid="uid://c57neqwshj5ll"]
+
+[ext_resource type="Script" uid="uid://xfdwu6xedbys" path="res://scripts/resource/technique_data.gd" id="1_m5e1s"]
+[ext_resource type="Texture2D" uid="uid://cmbigo5agrh71" path="res://assets/techniques/iriminage1.PNG" id="2_ey4yb"]
+[ext_resource type="Texture2D" uid="uid://b7jgpwiu58lfj" path="res://assets/techniques/iriminage2.PNG" id="3_g13fy"]
+[ext_resource type="Texture2D" uid="uid://bhujsb3bfbgbi" path="res://assets/techniques/iriminage3.PNG" id="4_ptma7"]
+[ext_resource type="Texture2D" uid="uid://po72gjfvq5fu" path="res://assets/techniques/iriminage4.PNG" id="5_kh1mm"]
+
+[resource]
+script = ExtResource("1_m5e1s")
+textures = Array[Texture2D]([ExtResource("2_ey4yb"), ExtResource("3_g13fy"), ExtResource("4_ptma7"), ExtResource("5_kh1mm")])
+metadata/_custom_type_script = "uid://xfdwu6xedbys"
