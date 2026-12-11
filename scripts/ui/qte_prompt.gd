@@ -18,7 +18,9 @@ var _boxes: Array[PanelContainer] = []
 var _labels: Array[Label] = []
 var _rings: Array[RadialTimerRing] = []
 var _active_step: int = 0
+var _active_key_count: int = 0
 var _grade_label: Label
+var _pop_tween: Tween
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,7 +45,6 @@ func _ready() -> void:
 	_grade_label.add_theme_constant_override("outline_size", 8)
 	_grade_label.add_theme_color_override("font_outline_color", Color(0.06, 0.06, 0.08, 0.95))
 	_grade_label.size = Vector2(360.0, 54.0)
-	_grade_label.position = Vector2(-180.0, -key_box_size.y - 68.0)
 	_grade_label.pivot_offset = _grade_label.size * 0.5
 	add_child(_grade_label)
 
@@ -51,19 +52,71 @@ func _ready() -> void:
 	visible = false
 
 func setup(keys: Array[Key], current_step: int = 0, grade_text: String = "", grade_color: Color = Color.WHITE) -> void:
-	for child in key_container.get_children():
-		child.queue_free()
-	_boxes.clear()
-	_labels.clear()
-	_rings.clear()
+	_active_key_count = keys.size()
+	_ensure_slot_count(_active_key_count)
 
-	for key in keys:
+	for i in range(_boxes.size()):
+		if i < _active_key_count:
+			_boxes[i].custom_minimum_size = key_box_size
+			_boxes[i].visible = true
+			_labels[i].text = OS.get_keycode_string(keys[i])
+			_rings[i].ring_width = ring_width
+			_rings[i].ring_padding = ring_padding
+		else:
+			_boxes[i].visible = false
+
+	if _grade_label:
+		_grade_label.position = Vector2(-180.0, -key_box_size.y - 68.0)
+		_grade_label.text = grade_text
+		_grade_label.modulate = grade_color
+		_grade_label.visible = (grade_text != "")
+		if _pop_tween and _pop_tween.is_valid():
+			_pop_tween.kill()
+		if _grade_label.visible:
+			_grade_label.scale = Vector2(1.3, 1.3)
+			_pop_tween = create_tween()
+			_pop_tween.tween_property(_grade_label, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		else:
+			_grade_label.scale = Vector2.ONE
+
+	set_current_step(current_step)
+	visible = true
+
+func set_current_step(step: int) -> void:
+	_active_step = step
+	for i in range(_active_key_count):
+		if i < step:
+			_boxes[i].add_theme_stylebox_override("panel", style_done)
+			_labels[i].modulate = Color(0.55, 0.95, 0.65)
+			_rings[i].visible = false
+		elif i == step:
+			_boxes[i].add_theme_stylebox_override("panel", style_active)
+			_labels[i].modulate = Color(1.0, 0.95, 0.75)
+			_rings[i].visible = true
+			_rings[i].set_progress(1.0)
+		else:
+			_boxes[i].add_theme_stylebox_override("panel", style_pending)
+			_labels[i].modulate = Color(0.85, 0.85, 0.85, 0.75)
+			_rings[i].visible = false
+
+func update_progress(progress: float) -> void:
+	if _active_step >= 0 and _active_step < _active_key_count:
+		_rings[_active_step].set_progress(progress)
+
+func hide_prompt() -> void:
+	if _pop_tween and _pop_tween.is_valid():
+		_pop_tween.kill()
+	if _grade_label:
+		_grade_label.scale = Vector2.ONE
+	visible = false
+
+func _ensure_slot_count(required: int) -> void:
+	while _boxes.size() < required:
 		var panel := PanelContainer.new()
 		panel.custom_minimum_size = key_box_size
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 		var lbl := Label.new()
-		lbl.text = OS.get_keycode_string(key)
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.add_theme_font_size_override("font_size", key_font_size)
@@ -81,44 +134,8 @@ func setup(keys: Array[Key], current_step: int = 0, grade_text: String = "", gra
 		_labels.append(lbl)
 		_rings.append(ring)
 
-	if _grade_label:
-		_grade_label.text = grade_text
-		_grade_label.modulate = grade_color
-		_grade_label.visible = (grade_text != "")
-		if _grade_label.visible:
-			_grade_label.scale = Vector2(1.3, 1.3)
-			var pop_tween := create_tween()
-			pop_tween.tween_property(_grade_label, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-
-	set_current_step(current_step)
-	visible = true
-
-func set_current_step(step: int) -> void:
-	_active_step = step
-	for i in range(_boxes.size()):
-		if i < step:
-			_boxes[i].add_theme_stylebox_override("panel", style_done)
-			_labels[i].modulate = Color(0.55, 0.95, 0.65)
-			_rings[i].visible = false
-		elif i == step:
-			_boxes[i].add_theme_stylebox_override("panel", style_active)
-			_labels[i].modulate = Color(1.0, 0.95, 0.75)
-			_rings[i].visible = true
-			_rings[i].set_progress(1.0)
-		else:
-			_boxes[i].add_theme_stylebox_override("panel", style_pending)
-			_labels[i].modulate = Color(0.85, 0.85, 0.85, 0.75)
-			_rings[i].visible = false
-
-func update_progress(progress: float) -> void:
-	if _active_step >= 0 and _active_step < _rings.size():
-		_rings[_active_step].set_progress(progress)
-
-func hide_prompt() -> void:
-	visible = false
-
 func _ensure_default_styles() -> void:
-	var radius := int(minf(key_box_size.x, key_box_size.y) * 0.5)
+	var radius: int = int(minf(key_box_size.x, key_box_size.y) * 0.5)
 	if not style_pending:
 		style_pending = _make_circle_style(Color(0.14, 0.14, 0.16, 0.82), Color(0.7, 0.7, 0.7, 0.5), radius)
 	if not style_active:

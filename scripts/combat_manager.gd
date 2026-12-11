@@ -100,7 +100,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if key not in [KEY_W, KEY_A, KEY_S, KEY_D]:
 				return
 			get_viewport().set_input_as_handled()
-			if key == _qte_sequence[_qte_step]:
+			if _qte_step < _qte_sequence.size() and key == _qte_sequence[_qte_step]:
 				_advance_qte_step()
 			else:
 				_fail_qte()
@@ -116,27 +116,13 @@ func _unhandled_input(event: InputEvent) -> void:
 func _matches_technique_trigger(tech: TechniqueData, enemy_on_right: bool) -> bool:
 	if tech.matches_trigger(enemy_on_right):
 		return true
-	if tech.trigger_modifier == TechniqueData.TriggerModifier.NONE:
-		return true
 
-	var mod_key: Key = _get_modifier_key(tech.trigger_modifier, enemy_on_right)
+	var mod_key: Key = tech.resolve_modifier_keycode(enemy_on_right)
 	if mod_key != KEY_NONE and _recent_key_msec.has(mod_key):
 		var elapsed_sec: float = float(Time.get_ticks_msec() - int(_recent_key_msec[mod_key])) / 1000.0
 		if elapsed_sec <= combo_window:
 			return true
 	return false
-
-func _get_modifier_key(mod: TechniqueData.TriggerModifier, enemy_on_right: bool) -> Key:
-	match mod:
-		TechniqueData.TriggerModifier.W:
-			return KEY_W
-		TechniqueData.TriggerModifier.S:
-			return KEY_S
-		TechniqueData.TriggerModifier.D:
-			return KEY_D if enemy_on_right else KEY_A
-		TechniqueData.TriggerModifier.A:
-			return KEY_A if enemy_on_right else KEY_D
-	return KEY_NONE
 
 func _try_trigger_technique() -> bool:
 	if not (player and enemy):
@@ -149,7 +135,8 @@ func _try_trigger_technique() -> bool:
 		if _matches_technique_trigger(tech, enemy_on_right):
 			_trigger_buffer_timer = 0.0
 			_recent_key_msec.clear()
-			player.revert_recent_lane_switch(combo_window + 0.12)
+			if tech.uses_vertical_modifier():
+				player.revert_recent_lane_switch(combo_window + 0.12)
 			get_viewport().set_input_as_handled()
 
 			# Enemy hasn't started telegraphing -> whiff with failure screen shake
@@ -157,12 +144,12 @@ func _try_trigger_technique() -> bool:
 				_trigger_screen_shake()
 				return true
 
-			_begin_technique(tech)
+			_begin_technique(tech, enemy_on_right)
 			return true
 
 	return false
 
-func _begin_technique(data: TechniqueData) -> void:
+func _begin_technique(data: TechniqueData, enemy_on_right: bool) -> void:
 	_active_data = data
 	_is_playing_technique = true
 	_final_frame_timer = 0.0
@@ -174,7 +161,6 @@ func _begin_technique(data: TechniqueData) -> void:
 
 	var target_lane: int = enemy.current_lane
 	var target_x: float = enemy.position.x
-	var enemy_on_right: bool = (enemy.position.x >= player.position.x)
 	var enemy_attack_dir: float = -1.0 if enemy_on_right else 1.0
 	var paired_flip_h: bool = (enemy_attack_dir > 0.0)
 

@@ -89,9 +89,14 @@ func _process(delta: float) -> void:
 
 	_clamp_dojo_x()
 
-func _face_player() -> void:
-	if player:
-		flip_h = (player.position.x < position.x)
+func is_charging() -> bool:
+	return state == State.SHOMEN_UCHI_TELEGRAPH
+
+func get_charge_ratio() -> float:
+	if not is_charging():
+		return 0.0
+	var total_telegraph: float = maxf(shomen_uchi_raise_duration + shomen_uchi_charge_duration, 0.01)
+	return clampf(state_timer / total_telegraph, 0.0, 1.0)
 
 func enter_paired_technique() -> void:
 	_hide_warning_visuals()
@@ -102,6 +107,16 @@ func enter_paired_technique() -> void:
 	state = State.IRIMI_NAGE_THROWN
 	state_timer = 0.0
 	visible = false
+
+func cancel_paired_technique() -> void:
+	_hide_warning_visuals()
+	visible = true
+	state = State.RECOVER
+	state_timer = 0.0
+	anim_timer = 0.0
+	anim_toggle = false
+	if idle_texture:
+		texture = idle_texture
 
 func start_ukemi_roll(roll_dir: float, roll_flip_h: bool, throw_offset_x: float = 0.0) -> void:
 	visible = true
@@ -114,23 +129,28 @@ func start_ukemi_roll(roll_dir: float, roll_flip_h: bool, throw_offset_x: float 
 	var ratio: float = get_depth_ratio()
 	position.x += _roll_dir * throw_offset_x * ratio
 
-	var scaled_roll_dist: float = ukemi_roll_distance * ratio
-	_roll_speed_x = (_roll_dir * scaled_roll_dist) / maxf(ukemi_roll_duration, 0.01)
+	var safe_duration: float = maxf(ukemi_roll_duration, 0.01)
+	_roll_speed_x = (_roll_dir * ukemi_roll_distance * ratio) / safe_duration
 
 	if not ukemi_roll_textures.is_empty() and ukemi_roll_textures[0]:
 		texture = ukemi_roll_textures[0]
+
+func _face_player() -> void:
+	if player:
+		flip_h = (player.position.x < position.x)
 
 func _process_ukemi_roll(delta: float) -> void:
 	state_timer += delta
 	position.x += _roll_speed_x * delta
 
+	var safe_duration: float = maxf(ukemi_roll_duration, 0.01)
 	if not ukemi_roll_textures.is_empty():
-		var frame_duration: float = ukemi_roll_duration / float(ukemi_roll_textures.size())
+		var frame_duration: float = safe_duration / float(ukemi_roll_textures.size())
 		var frame_idx: int = mini(int(state_timer / frame_duration), ukemi_roll_textures.size() - 1)
 		if frame_idx >= 0 and ukemi_roll_textures[frame_idx]:
 			texture = ukemi_roll_textures[frame_idx]
 
-	if state_timer >= ukemi_roll_duration:
+	if state_timer >= safe_duration:
 		# Snap position.x to align centered hanmi with the off-center body in the final roll frame
 		position.x += _roll_dir * ukemi_stand_offset_x * get_depth_ratio()
 		state = State.UKEMI_RECOVER
@@ -156,21 +176,21 @@ func _process_approach(delta: float) -> void:
 	_face_player()
 
 	if player.current_lane != current_lane and not is_switching_lane():
-		var dir := 1 if player.current_lane > current_lane else -1
+		var dir: int = 1 if player.current_lane > current_lane else -1
 		change_lane(dir)
 
-	var dist_x := position.x - player.position.x
-	var abs_dist := absf(dist_x)
-	var ratio := get_depth_ratio()
-	var scaled_range := shomen_uchi_range * ratio
-	var scaled_maai := min_maai_distance * ratio
+	var dist_x: float = position.x - player.position.x
+	var abs_dist: float = absf(dist_x)
+	var ratio: float = get_depth_ratio()
+	var scaled_range: float = shomen_uchi_range * ratio
+	var scaled_maai: float = min_maai_distance * ratio
 
 	if abs_dist > scaled_range * 0.85:
-		var move_dir := -1.0 if dist_x > 0.0 else 1.0
+		var move_dir: float = -1.0 if dist_x > 0.0 else 1.0
 		position.x += move_dir * move_speed * delta
 		_play_walk(delta)
 	elif abs_dist < scaled_maai:
-		var back_dir := 1.0 if dist_x >= 0.0 else -1.0
+		var back_dir: float = 1.0 if dist_x >= 0.0 else -1.0
 		position.x += back_dir * (move_speed * 0.85) * delta
 		_play_walk(delta)
 	elif player.current_lane == current_lane and not is_switching_lane():
@@ -192,8 +212,8 @@ func _enter_shomen_uchi_telegraph() -> void:
 
 func _process_shomen_uchi_telegraph(delta: float) -> void:
 	if player:
-		var rel_x := (player.position.x - position.x) * facing_sign()
-		var back_margin := 20.0 * get_depth_ratio()
+		var rel_x: float = (player.position.x - position.x) * facing_sign()
+		var back_margin: float = 20.0 * get_depth_ratio()
 		if rel_x < -back_margin:
 			_hide_warning_visuals()
 			state = State.APPROACH
@@ -204,21 +224,12 @@ func _process_shomen_uchi_telegraph(delta: float) -> void:
 	if state_timer >= shomen_uchi_raise_duration and shomen_uchi_charge_texture:
 		texture = shomen_uchi_charge_texture
 
-	var total_telegraph := shomen_uchi_raise_duration + shomen_uchi_charge_duration
-	var progress := clampf(state_timer / total_telegraph, 0.0, 1.0)
+	var total_telegraph: float = maxf(shomen_uchi_raise_duration + shomen_uchi_charge_duration, 0.01)
+	var progress: float = clampf(state_timer / total_telegraph, 0.0, 1.0)
 	_update_warning_polygons(progress)
 
 	if state_timer >= total_telegraph:
 		_enter_shomen_uchi_cut()
-		
-func is_charging() -> bool:
-	return state == State.SHOMEN_UCHI_TELEGRAPH
-
-func get_charge_ratio() -> float:
-	if not is_charging():
-		return 0.0
-	var total_telegraph: float = maxf(shomen_uchi_raise_duration + shomen_uchi_charge_duration, 0.01)
-	return clampf(state_timer / total_telegraph, 0.0, 1.0)
 
 func _enter_shomen_uchi_cut() -> void:
 	state = State.SHOMEN_UCHI_CUT
@@ -228,7 +239,7 @@ func _enter_shomen_uchi_cut() -> void:
 	if shomen_uchi_cut_texture:
 		texture = shomen_uchi_cut_texture
 
-	var ratio := get_depth_ratio()
+	var ratio: float = get_depth_ratio()
 	shomen_uchi_impacted.emit(shomen_uchi_range * ratio, 20.0 * ratio)
 
 func _process_shomen_uchi_cut(delta: float) -> void:
@@ -242,16 +253,16 @@ func _process_shomen_uchi_cut(delta: float) -> void:
 		elif idle_texture:
 			texture = idle_texture
 
-		var ratio := get_depth_ratio()
-		var sign_dir := facing_sign()
-		var step_dist := shomen_uchi_step_distance * ratio
+		var ratio: float = get_depth_ratio()
+		var sign_dir: float = facing_sign()
+		var step_dist: float = shomen_uchi_step_distance * ratio
 		if player and player.current_lane == current_lane:
-			var dist_to_player := (player.position.x - position.x) * sign_dir
-			var min_overlap_gap := 120.0 * ratio
+			var dist_to_player: float = (player.position.x - position.x) * sign_dir
+			var min_overlap_gap: float = 120.0 * ratio
 			if dist_to_player > 0.0:
 				step_dist = minf(step_dist, maxf(0.0, dist_to_player - min_overlap_gap))
 
-		var target_x := clampf(position.x + sign_dir * step_dist, min_x, max_x)
+		var target_x: float = clampf(position.x + sign_dir * step_dist, min_x, max_x)
 		if _cut_step_tween and _cut_step_tween.is_valid():
 			_cut_step_tween.kill()
 		_cut_step_tween = create_tween()
@@ -270,16 +281,16 @@ func _hide_warning_visuals() -> void:
 	warning_fill.visible = false
 
 func _update_warning_polygons(progress: float) -> void:
-	var ratio := get_depth_ratio()
-	var scaled_range := shomen_uchi_range * ratio
-	var local_len := (scaled_range * facing_sign()) / scale.x
-	var local_half_h := (42.0 * ratio) / scale.y
-	var slant_x := (-local_half_h * perspective_slope)
-	
-	if progress >= 0.90:
-		warning_fill.color = Color(1.0, 0.85, 0.15, 0.72)  # Perfect zone (90% ~ 100%)
-	elif progress >= 0.70:
-		warning_fill.color = Color(1.0, 0.48, 0.15, 0.58)  # Good zone (70% ~ 89%)
+	var ratio: float = get_depth_ratio()
+	var scaled_range: float = shomen_uchi_range * ratio
+	var local_len: float = (scaled_range * facing_sign()) / scale.x
+	var local_half_h: float = (42.0 * ratio) / scale.y
+	var slant_x: float = -local_half_h * perspective_slope
+
+	if progress >= CombatManager.CHARGE_PERFECT_THRESHOLD:
+		warning_fill.color = Color(1.0, 0.85, 0.15, 0.72)  # Perfect zone
+	elif progress >= CombatManager.CHARGE_GOOD_THRESHOLD:
+		warning_fill.color = Color(1.0, 0.48, 0.15, 0.58)  # Good zone
 	else:
 		warning_fill.color = Color(0.95, 0.15, 0.15, 0.45)  # Default red
 
@@ -290,20 +301,10 @@ func _update_warning_polygons(progress: float) -> void:
 		Vector2(-slant_x, local_half_h)
 	])
 
-	var fill_len := local_len * progress
+	var fill_len: float = local_len * progress
 	warning_fill.polygon = PackedVector2Array([
 		Vector2(slant_x, -local_half_h),
 		Vector2(fill_len + slant_x, -local_half_h),
 		Vector2(fill_len - slant_x, local_half_h),
 		Vector2(-slant_x, local_half_h)
 	])
-	
-func cancel_paired_technique() -> void:
-	visible = true
-	state = State.RECOVER
-	state_timer = 0.0
-	anim_timer = 0.0
-	anim_toggle = false
-	if idle_texture:
-		texture = idle_texture
-	

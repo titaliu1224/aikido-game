@@ -6,9 +6,13 @@ extends Camera2D
 
 func _ready() -> void:
 	if player and enemy:
-		global_position = (player.global_position + enemy.global_position) * 0.5
+		global_position = _get_midpoint()
 
 func _process(delta: float) -> void:
-	if player and enemy:
-		var target_pos := (player.global_position + enemy.global_position) * 0.5
-		global_position = global_position.lerp(target_pos, smooth_speed * delta)
+	if not (player and enemy):
+		return
+	var weight: float = 1.0 - exp(-smooth_speed * delta)
+	global_position = global_position.lerp(_get_midpoint(), weight)
+
+func _get_midpoint() -> Vector2:
+	return (player.global_position + enemy.global_position) * 0.5

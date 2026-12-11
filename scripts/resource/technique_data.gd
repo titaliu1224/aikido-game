@@ -27,7 +27,6 @@ enum TriggerModifier {
 @export var trigger_modifier: TriggerModifier = TriggerModifier.W
 
 @export_group("QTE")
-@export var qte_key_time_limit: float = 0.50
 # Define keys assuming Enemy is on the right; A and D auto-mirror when Enemy is on the left
 @export var default_qte_sequence: Array[QteKey] = [
 	QteKey.D,
@@ -38,23 +37,12 @@ enum TriggerModifier {
 func matches_trigger(enemy_on_right: bool) -> bool:
 	if trigger_modifier == TriggerModifier.NONE:
 		return true
-	return Input.is_key_pressed(_resolve_modifier_keycode(enemy_on_right))
+	return Input.is_key_pressed(resolve_modifier_keycode(enemy_on_right))
 
-func resolve_qte_keys(enemy_on_right: bool) -> Array[Key]:
-	var result: Array[Key] = []
-	for k in default_qte_sequence:
-		match k:
-			QteKey.W:
-				result.append(KEY_W)
-			QteKey.S:
-				result.append(KEY_S)
-			QteKey.D:
-				result.append(KEY_D if enemy_on_right else KEY_A)
-			QteKey.A:
-				result.append(KEY_A if enemy_on_right else KEY_D)
-	return result
+func uses_vertical_modifier() -> bool:
+	return trigger_modifier == TriggerModifier.W or trigger_modifier == TriggerModifier.S
 
-func _resolve_modifier_keycode(enemy_on_right: bool) -> Key:
+func resolve_modifier_keycode(enemy_on_right: bool) -> Key:
 	match trigger_modifier:
 		TriggerModifier.W:
 			return KEY_W
@@ -63,5 +51,23 @@ func _resolve_modifier_keycode(enemy_on_right: bool) -> Key:
 		TriggerModifier.D:
 			return KEY_D if enemy_on_right else KEY_A
 		TriggerModifier.A:
+			return KEY_A if enemy_on_right else KEY_D
+	return KEY_NONE
+
+func resolve_qte_keys(enemy_on_right: bool) -> Array[Key]:
+	var result: Array[Key] = []
+	for k in default_qte_sequence:
+		result.append(_map_qte_key(k, enemy_on_right))
+	return result
+
+func _map_qte_key(k: QteKey, enemy_on_right: bool) -> Key:
+	match k:
+		QteKey.W:
+			return KEY_W
+		QteKey.S:
+			return KEY_S
+		QteKey.D:
+			return KEY_D if enemy_on_right else KEY_A
+		QteKey.A:
 			return KEY_A if enemy_on_right else KEY_D
 	return KEY_NONE

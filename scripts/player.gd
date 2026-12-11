@@ -14,8 +14,8 @@ func _process(delta: float) -> void:
 
 	_face_enemy()
 
-	var dir_x := _get_horizontal_input()
-	var is_moving := (dir_x != 0.0) or is_switching_lane()
+	var dir_x: float = _get_horizontal_input()
+	var is_moving: bool = (dir_x != 0.0) or is_switching_lane()
 
 	if dir_x != 0.0:
 		position.x += dir_x * move_speed * delta
@@ -38,12 +38,8 @@ func _process(delta: float) -> void:
 	was_moving = is_moving
 	_clamp_dojo_x()
 
-func _face_enemy() -> void:
-	if enemy:
-		flip_h = (enemy.position.x < position.x)
-
 func _unhandled_input(event: InputEvent) -> void:
-	if is_performing_technique:
+	if is_performing_technique or event.is_echo():
 		return
 
 	if event.is_action_pressed("ui_up") or (event is InputEventKey and event.pressed and event.keycode == KEY_W):
@@ -69,10 +65,15 @@ func exit_paired_technique() -> void:
 	if idle_texture:
 		texture = idle_texture
 
+func _face_enemy() -> void:
+	if enemy:
+		flip_h = (enemy.position.x < position.x)
+
 func _get_horizontal_input() -> float:
-	var dir_x := Input.get_axis("ui_left", "ui_right")
-	if Input.is_key_pressed(KEY_A):
-		dir_x = -1.0
-	if Input.is_key_pressed(KEY_D):
-		dir_x = 1.0
-	return dir_x
+	var dir_x: float = Input.get_axis("ui_left", "ui_right")
+	if is_zero_approx(dir_x):
+		if Input.is_key_pressed(KEY_A):
+			dir_x -= 1.0
+		if Input.is_key_pressed(KEY_D):
+			dir_x += 1.0
+	return clampf(dir_x, -1.0, 1.0)
