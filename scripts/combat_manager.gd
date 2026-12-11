@@ -5,10 +5,11 @@ const CHARGE_PERFECT_THRESHOLD: float = 0.90
 const CHARGE_GOOD_THRESHOLD: float = 0.70
 const CHARGE_OK_THRESHOLD: float = 0.50
 
-const QTE_TIME_PERFECT: float = 0.70
-const QTE_TIME_GOOD: float = 0.60
-const QTE_TIME_OK: float = 0.50
-const QTE_TIME_TOO_EARLY: float = 0.40
+const QTE_TIME_PERFECT: float = 0.6
+const QTE_TIME_GOOD: float = 0.5
+const QTE_TIME_OK: float = 0.4
+const QTE_TIME_TOO_EARLY: float = 0.3
+const QTE_FIRST_KEY_BONUS: float = 0.30  # Extra reaction time on the 1st QTE key to read the prompt
 
 @export var player: Player
 @export var enemy: Enemy
@@ -29,6 +30,7 @@ var _sorted_techniques: Array[TechniqueData] = []
 var _qte_sequence: Array[Key] = []
 var _qte_step: int = 0
 var _qte_timer: float = 0.0
+var _base_key_time_limit: float = QTE_TIME_OK
 var _active_key_time_limit: float = QTE_TIME_OK
 var _final_frame_timer: float = 0.0
 var _trigger_buffer_timer: float = 0.0
@@ -167,7 +169,8 @@ func _begin_technique(data: TechniqueData) -> void:
 	_trigger_buffer_timer = 0.0
 
 	var timing: Dictionary = _evaluate_charge_timing(enemy.get_charge_ratio())
-	_active_key_time_limit = timing["time_limit"]
+	_base_key_time_limit = timing["time_limit"]
+	_active_key_time_limit = _base_key_time_limit + QTE_FIRST_KEY_BONUS
 
 	var target_lane: int = enemy.current_lane
 	var target_x: float = enemy.position.x
@@ -207,6 +210,7 @@ func _advance_qte_step() -> void:
 
 	if _qte_step < _qte_sequence.size():
 		_set_technique_frame(_qte_step)
+		_active_key_time_limit = _base_key_time_limit
 		_qte_timer = _active_key_time_limit
 		if _qte_ui:
 			_qte_ui.set_current_step(_qte_step)

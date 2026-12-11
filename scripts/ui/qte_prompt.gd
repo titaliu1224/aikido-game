@@ -3,6 +3,7 @@ extends Control
 
 @export var key_box_size: Vector2 = Vector2(52.0, 52.0)
 @export var key_font_size: int = 22
+@export var grade_font_size: int = 38
 @export var ring_width: float = 5.0
 @export var ring_padding: float = 4.0  # Gap between key circle and countdown ring
 
@@ -29,15 +30,21 @@ func _ready() -> void:
 	key_container.add_theme_constant_override("separation", 18)
 	key_container.alignment = BoxContainer.ALIGNMENT_CENTER
 
+	var bold_font := FontVariation.new()
+	bold_font.base_font = ThemeDB.fallback_font
+	bold_font.variation_embolden = 0.65
+
 	_grade_label = Label.new()
 	_grade_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_grade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_grade_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_grade_label.add_theme_font_size_override("font_size", 18)
-	_grade_label.add_theme_constant_override("outline_size", 4)
-	_grade_label.add_theme_color_override("font_outline_color", Color(0.08, 0.08, 0.1, 0.9))
-	_grade_label.custom_minimum_size = Vector2(180.0, 26.0)
-	_grade_label.position = Vector2(-90.0, -key_box_size.y - 38.0)
+	_grade_label.add_theme_font_override("font", bold_font)
+	_grade_label.add_theme_font_size_override("font_size", grade_font_size)
+	_grade_label.add_theme_constant_override("outline_size", 8)
+	_grade_label.add_theme_color_override("font_outline_color", Color(0.06, 0.06, 0.08, 0.95))
+	_grade_label.size = Vector2(360.0, 54.0)
+	_grade_label.position = Vector2(-180.0, -key_box_size.y - 68.0)
+	_grade_label.pivot_offset = _grade_label.size * 0.5
 	add_child(_grade_label)
 
 	_ensure_default_styles()
@@ -78,6 +85,10 @@ func setup(keys: Array[Key], current_step: int = 0, grade_text: String = "", gra
 		_grade_label.text = grade_text
 		_grade_label.modulate = grade_color
 		_grade_label.visible = (grade_text != "")
+		if _grade_label.visible:
+			_grade_label.scale = Vector2(1.3, 1.3)
+			var pop_tween := create_tween()
+			pop_tween.tween_property(_grade_label, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 	set_current_step(current_step)
 	visible = true
