@@ -20,11 +20,12 @@ extends Sprite2D
 @export var min_x: float = 200.0
 @export var max_x: float = 3800.0
 
+# Pre-switch snapshot for reverting lane switch on combo trigger
 var _pre_switch_lane: int = 1
 var _pre_switch_pos: Vector2 = Vector2.ZERO
 var _pre_switch_scale: Vector2 = Vector2.ONE
 var _pre_switch_z_index: int = 0
-var _lane_switch_start_msec: int = 0
+var _last_switch_msec: int = -10000
 
 var current_lane: int = 1
 var anim_timer: float = 0.0
@@ -61,21 +62,19 @@ func cancel_lane_switch() -> void:
 		_lane_tween.kill()
 	position.y = lane_y_positions[current_lane] + y_offset
 	scale = Vector2.ONE * lane_scales[current_lane]
-	
-func can_cancel_lane_switch(window_sec: float) -> bool:
-	if not is_switching_lane():
-		return false
-	var elapsed_sec: float = float(Time.get_ticks_msec() - _lane_switch_start_msec) / 1000.0
-	return elapsed_sec <= window_sec
 
-func revert_lane_switch() -> void:
-	if not is_switching_lane():
+func revert_recent_lane_switch(max_age_sec: float = 0.30) -> void:
+	var elapsed_sec: float = float(Time.get_ticks_msec() - _last_switch_msec) / 1000.0
+	if not is_switching_lane() and elapsed_sec > max_age_sec:
 		return
 	cancel_lane_switch()
 	current_lane = _pre_switch_lane
 	position = _pre_switch_pos
 	scale = _pre_switch_scale
 	z_index = _pre_switch_z_index
+	_last_switch_msec = -10000
+	if idle_texture:
+		texture = idle_texture
 
 func _apply_perspective_shift(delta: float) -> void:
 	if is_zero_approx(pending_shift_x):
@@ -94,6 +93,13 @@ func change_lane(direction: int) -> void:
 	var target_lane := clampi(current_lane + direction, 0, lane_y_positions.size() - 1)
 	if target_lane == current_lane:
 		return
+
+	if not is_switching_lane():
+		_pre_switch_lane = current_lane
+		_pre_switch_pos = position
+		_pre_switch_scale = scale
+		_pre_switch_z_index = z_index
+	_last_switch_msec = Time.get_ticks_msec()
 
 	var delta_y := lane_y_positions[target_lane] - lane_y_positions[current_lane]
 	pending_shift_x += delta_y * perspective_slope

@@ -1,14 +1,23 @@
 class_name CombatManager
 extends Node
 
+const CHARGE_PERFECT_THRESHOLD: float = 0.90
+const CHARGE_GOOD_THRESHOLD: float = 0.70
+const CHARGE_OK_THRESHOLD: float = 0.50
+
+const QTE_TIME_PERFECT: float = 0.70
+const QTE_TIME_GOOD: float = 0.60
+const QTE_TIME_OK: float = 0.50
+const QTE_TIME_TOO_EARLY: float = 0.40
+
 @export var player: Player
 @export var enemy: Enemy
 @export var technique_sprite: Sprite2D
 @export var qte_prompt_scene: PackedScene
 @export var techniques: Array[TechniqueData] = []
 
-# Combo cancel window & failure screen shake settings
-@export var lane_cancel_window: float = 0.12
+# Unified combo window (modifier grace + trigger buffer) & failure screen shake
+@export var combo_window: float = 0.15
 @export var shake_intensity: float = 14.0
 @export var shake_duration: float = 0.30
 
@@ -20,7 +29,10 @@ var _sorted_techniques: Array[TechniqueData] = []
 var _qte_sequence: Array[Key] = []
 var _qte_step: int = 0
 var _qte_timer: float = 0.0
+var _active_key_time_limit: float = QTE_TIME_OK
 var _final_frame_timer: float = 0.0
+var _trigger_buffer_timer: float = 0.0
+var _recent_key_msec: Dictionary = {}
 
 var _ukemi_roll_dir: float = -1.0
 var _ukemi_roll_flip_h: bool = false
@@ -56,7 +68,7 @@ func _process(delta: float) -> void:
 	if is_qte_active and _active_data:
 		_qte_timer -= delta
 		if _qte_ui:
-			_qte_ui.update_progress(_qte_timer / maxf(_active_data.qte_key_time_limit, 0.01))
+			_qte_ui.update_progress(_qte_timer / maxf(_active_key_time_limit, 0.01))
 		if _qte_timer <= 0.0:
 			_fail_qte()
 		return
@@ -65,6 +77,19 @@ func _process(delta: float) -> void:
 		_final_frame_timer += delta
 		if _final_frame_timer >= _active_data.final_frame_duration:
 			_finish_technique()
+		return
+
+	if _trigger_buffer_timer > 0.0:
+		_trigger_buffer_timer -= delta
+		if _try_trigger_technique():
+			_trigger_buffer_timer = 0.0
+
+func _input(event: InputEvent) -> void:
+	# Track when directional modifier keys were pressed even if Player consumes them for lane switching
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k: Key = event.keycode
+		if k in [KEY_W, KEY_A, KEY_S, KEY_D]:
+			_recent_key_msec[k] = Time.get_ticks_msec()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if is_qte_active:
@@ -83,31 +108,66 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event.is_action_pressed("trigger_technique"):
-		_try_trigger_technique()
+		if not _try_trigger_technique():
+			_trigger_buffer_timer = combo_window
 
-func _try_trigger_technique() -> void:
+func _matches_technique_trigger(tech: TechniqueData, enemy_on_right: bool) -> bool:
+	if tech.matches_trigger(enemy_on_right):
+		return true
+	if tech.trigger_modifier == TechniqueData.TriggerModifier.NONE:
+		return true
+
+	var mod_key: Key = _get_modifier_key(tech.trigger_modifier, enemy_on_right)
+	if mod_key != KEY_NONE and _recent_key_msec.has(mod_key):
+		var elapsed_sec: float = float(Time.get_ticks_msec() - int(_recent_key_msec[mod_key])) / 1000.0
+		if elapsed_sec <= combo_window:
+			return true
+	return false
+
+func _get_modifier_key(mod: TechniqueData.TriggerModifier, enemy_on_right: bool) -> Key:
+	match mod:
+		TechniqueData.TriggerModifier.W:
+			return KEY_W
+		TechniqueData.TriggerModifier.S:
+			return KEY_S
+		TechniqueData.TriggerModifier.D:
+			return KEY_D if enemy_on_right else KEY_A
+		TechniqueData.TriggerModifier.A:
+			return KEY_A if enemy_on_right else KEY_D
+	return KEY_NONE
+
+func _try_trigger_technique() -> bool:
 	if not (player and enemy):
-		return
+		return false
 	if enemy.state == Enemy.State.IRIMI_NAGE_THROWN or enemy.state == Enemy.State.UKEMI_ROLL:
-		return
-
-	var switching_lane: bool = player.is_switching_lane()
-	if switching_lane and not player.can_cancel_lane_switch(lane_cancel_window):
-		return
+		return false
 
 	var enemy_on_right: bool = (enemy.position.x >= player.position.x)
 	for tech in _sorted_techniques:
-		if tech.matches_trigger(enemy_on_right):
-			if switching_lane:
-				player.revert_lane_switch()
+		if _matches_technique_trigger(tech, enemy_on_right):
+			_trigger_buffer_timer = 0.0
+			_recent_key_msec.clear()
+			player.revert_recent_lane_switch(combo_window + 0.12)
 			get_viewport().set_input_as_handled()
+
+			# Enemy hasn't started telegraphing -> whiff with failure screen shake
+			if not enemy.is_charging():
+				_trigger_screen_shake()
+				return true
+
 			_begin_technique(tech)
-			return
+			return true
+
+	return false
 
 func _begin_technique(data: TechniqueData) -> void:
 	_active_data = data
 	_is_playing_technique = true
 	_final_frame_timer = 0.0
+	_trigger_buffer_timer = 0.0
+
+	var timing: Dictionary = _evaluate_charge_timing(enemy.get_charge_ratio())
+	_active_key_time_limit = timing["time_limit"]
 
 	var target_lane: int = enemy.current_lane
 	var target_x: float = enemy.position.x
@@ -136,18 +196,18 @@ func _begin_technique(data: TechniqueData) -> void:
 
 	is_qte_active = true
 	_qte_step = 0
-	_qte_timer = data.qte_key_time_limit
+	_qte_timer = _active_key_time_limit
 
 	if _qte_ui:
 		_qte_ui.position = Vector2(target_x, lane_y - 280.0 * lane_scale)
-		_qte_ui.setup(_qte_sequence, _qte_step)
+		_qte_ui.setup(_qte_sequence, _qte_step, timing["label"], timing["color"])
 
 func _advance_qte_step() -> void:
 	_qte_step += 1
 
 	if _qte_step < _qte_sequence.size():
 		_set_technique_frame(_qte_step)
-		_qte_timer = _active_data.qte_key_time_limit
+		_qte_timer = _active_key_time_limit
 		if _qte_ui:
 			_qte_ui.set_current_step(_qte_step)
 			_qte_ui.update_progress(1.0)
@@ -179,6 +239,15 @@ func _finish_technique() -> void:
 
 	player.exit_paired_technique()
 	enemy.start_ukemi_roll(_ukemi_roll_dir, _ukemi_roll_flip_h, end_offset)
+
+func _evaluate_charge_timing(charge_ratio: float) -> Dictionary:
+	if charge_ratio >= CHARGE_PERFECT_THRESHOLD:
+		return { "time_limit": QTE_TIME_PERFECT, "label": "PERFECT!", "color": Color(1.0, 0.85, 0.2) }
+	elif charge_ratio >= CHARGE_GOOD_THRESHOLD:
+		return { "time_limit": QTE_TIME_GOOD, "label": "GOOD", "color": Color(0.45, 0.95, 0.6) }
+	elif charge_ratio >= CHARGE_OK_THRESHOLD:
+		return { "time_limit": QTE_TIME_OK, "label": "OK", "color": Color(0.92, 0.92, 0.92) }
+	return { "time_limit": QTE_TIME_TOO_EARLY, "label": "TOO EARLY", "color": Color(0.98, 0.42, 0.32) }
 
 func _set_technique_frame(frame_idx: int) -> void:
 	if not _active_data or _active_data.textures.is_empty():

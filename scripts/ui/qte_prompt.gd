@@ -17,6 +17,7 @@ var _boxes: Array[PanelContainer] = []
 var _labels: Array[Label] = []
 var _rings: Array[RadialTimerRing] = []
 var _active_step: int = 0
+var _grade_label: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -28,10 +29,21 @@ func _ready() -> void:
 	key_container.add_theme_constant_override("separation", 18)
 	key_container.alignment = BoxContainer.ALIGNMENT_CENTER
 
+	_grade_label = Label.new()
+	_grade_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_grade_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_grade_label.add_theme_font_size_override("font_size", 18)
+	_grade_label.add_theme_constant_override("outline_size", 4)
+	_grade_label.add_theme_color_override("font_outline_color", Color(0.08, 0.08, 0.1, 0.9))
+	_grade_label.custom_minimum_size = Vector2(180.0, 26.0)
+	_grade_label.position = Vector2(-90.0, -key_box_size.y - 38.0)
+	add_child(_grade_label)
+
 	_ensure_default_styles()
 	visible = false
 
-func setup(keys: Array[Key], current_step: int = 0) -> void:
+func setup(keys: Array[Key], current_step: int = 0, grade_text: String = "", grade_color: Color = Color.WHITE) -> void:
 	for child in key_container.get_children():
 		child.queue_free()
 	_boxes.clear()
@@ -61,6 +73,11 @@ func setup(keys: Array[Key], current_step: int = 0) -> void:
 		_boxes.append(panel)
 		_labels.append(lbl)
 		_rings.append(ring)
+
+	if _grade_label:
+		_grade_label.text = grade_text
+		_grade_label.modulate = grade_color
+		_grade_label.visible = (grade_text != "")
 
 	set_current_step(current_step)
 	visible = true

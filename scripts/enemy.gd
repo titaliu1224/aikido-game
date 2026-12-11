@@ -210,6 +210,15 @@ func _process_shomen_uchi_telegraph(delta: float) -> void:
 
 	if state_timer >= total_telegraph:
 		_enter_shomen_uchi_cut()
+		
+func is_charging() -> bool:
+	return state == State.SHOMEN_UCHI_TELEGRAPH
+
+func get_charge_ratio() -> float:
+	if not is_charging():
+		return 0.0
+	var total_telegraph: float = maxf(shomen_uchi_raise_duration + shomen_uchi_charge_duration, 0.01)
+	return clampf(state_timer / total_telegraph, 0.0, 1.0)
 
 func _enter_shomen_uchi_cut() -> void:
 	state = State.SHOMEN_UCHI_CUT
@@ -266,6 +275,13 @@ func _update_warning_polygons(progress: float) -> void:
 	var local_len := (scaled_range * facing_sign()) / scale.x
 	var local_half_h := (42.0 * ratio) / scale.y
 	var slant_x := (-local_half_h * perspective_slope)
+	
+	if progress >= 0.90:
+		warning_fill.color = Color(1.0, 0.85, 0.15, 0.72)  # Perfect zone (90% ~ 100%)
+	elif progress >= 0.70:
+		warning_fill.color = Color(1.0, 0.48, 0.15, 0.58)  # Good zone (70% ~ 89%)
+	else:
+		warning_fill.color = Color(0.95, 0.15, 0.15, 0.45)  # Default red
 
 	warning_bg.polygon = PackedVector2Array([
 		Vector2(slant_x, -local_half_h),
