@@ -4,16 +4,23 @@
 [ext_resource type="Texture2D" uid="uid://dntgswn2qyjry" path="res://assets/Player/left_hanmi.PNG" id="2_vb7i1"]
 [ext_resource type="Script" uid="uid://dit0op5wi6fyo" path="res://scripts/player.gd" id="3_nhcmu"]
 [ext_resource type="Texture2D" uid="uid://v1eht6nvywo5" path="res://assets/Player/left_hanmi_2.PNG" id="4_q2j0b"]
-[ext_resource type="Texture2D" uid="uid://cgxyii64xuing" path="res://assets/Player/left_walking.PNG" id="5_vb7i1"]
-[ext_resource type="Texture2D" uid="uid://6j5gj3xsnwie" path="res://assets/enemy/left_hanmi.PNG" id="6_4i75y"]
+[ext_resource type="Texture2D" uid="uid://ckk1i21hfhf0o" path="res://assets/Player/left_walking.PNG" id="5_vb7i1"]
+[ext_resource type="Texture2D" uid="uid://0lcgj237tyr7" path="res://assets/enemy/left_hanmi.PNG" id="6_4i75y"]
 [ext_resource type="Script" uid="uid://r3kn252y7prh" path="res://scripts/enemy.gd" id="6_ki6i1"]
 [ext_resource type="Texture2D" uid="uid://bnujbt3qodi05" path="res://assets/enemy/shomen1.PNG" id="7_vb7i1"]
 [ext_resource type="Texture2D" uid="uid://08u0230rphcm" path="res://assets/enemy/shomen2.PNG" id="8_q2j0b"]
 [ext_resource type="Texture2D" uid="uid://x7i4p03dgab" path="res://assets/enemy/shomen3.PNG" id="9_ialek"]
 [ext_resource type="Texture2D" uid="uid://b3bosv77es7ha" path="res://assets/enemy/shomen4.PNG" id="10_4i75y"]
 [ext_resource type="Script" uid="uid://lgp0yxvm837y" path="res://scripts/camera_2d.gd" id="10_ugd03"]
+[ext_resource type="Texture2D" uid="uid://dj8hhjumfe4g7" path="res://assets/enemy/backward_roll1.PNG" id="11_pfjgu"]
+[ext_resource type="Texture2D" uid="uid://cf7h08bmrq0fo" path="res://assets/enemy/backward_roll2.PNG" id="12_dektt"]
 [ext_resource type="Texture2D" uid="uid://belyvcliaqvgn" path="res://assets/enemy/left_hanmi_breath.PNG" id="12_vb7i1"]
-[ext_resource type="Texture2D" uid="uid://cit8q7er1ohqb" path="res://assets/enemy/left_walking.PNG" id="13_q2j0b"]
+[ext_resource type="Texture2D" uid="uid://bolp1fu2f8s7j" path="res://assets/enemy/left_walking.PNG" id="13_q2j0b"]
+[ext_resource type="Script" uid="uid://dj3hxo05s1e7k" path="res://scripts/combat_manager.gd" id="15_q2j0b"]
+[ext_resource type="Texture2D" uid="uid://cmbigo5agrh71" path="res://assets/techniques/iriminage1.PNG" id="16_8lrpv"]
+[ext_resource type="Texture2D" uid="uid://b7jgpwiu58lfj" path="res://assets/techniques/iriminage2.PNG" id="17_3mxld"]
+[ext_resource type="Texture2D" uid="uid://bhujsb3bfbgbi" path="res://assets/techniques/iriminage3.PNG" id="18_pfjgu"]
+[ext_resource type="Texture2D" uid="uid://po72gjfvq5fu" path="res://assets/techniques/iriminage4.PNG" id="19_dektt"]
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_ialek"]
 load_path = "res://.godot/imported/left_hanmi.PNG-88da57d60b3ba2bf9a240390b95e71a5.ctex"
@@ -49,6 +56,9 @@ shomen_uchi_raise_texture = ExtResource("7_vb7i1")
 shomen_uchi_charge_texture = ExtResource("8_q2j0b")
 shomen_uchi_cut_texture = ExtResource("9_ialek")
 shomen_uchi_retract_texture = ExtResource("10_4i75y")
+ukemi_roll_textures = Array[Texture2D]([ExtResource("11_pfjgu"), ExtResource("12_dektt")])
+ukemi_roll_duration = 0.5
+ukemi_stand_offset_x = 220.0
 min_maai_distance = 280.0
 shomen_uchi_range = 350.0
 shomen_uchi_step_distance = 110.0
@@ -68,3 +78,15 @@ limit_bottom = 1200
 script = ExtResource("10_ugd03")
 player = NodePath("../Player")
 enemy = NodePath("../Enemy")
+
+[node name="CombatManager" type="Node" parent="." unique_id=840568095 node_paths=PackedStringArray("player", "enemy", "technique_sprite")]
+script = ExtResource("15_q2j0b")
+player = NodePath("../Player")
+enemy = NodePath("../Enemy")
+technique_sprite = NodePath("TechniqueSprite")
+irimi_nage_textures = Array[Texture2D]([ExtResource("16_8lrpv"), ExtResource("17_3mxld"), ExtResource("18_pfjgu"), ExtResource("19_dektt")])
+irimi_nage_frame_duration = 0.5
+irimi_nage_end_offset_x = 300.0
+
+[node name="TechniqueSprite" type="Sprite2D" parent="CombatManager" unique_id=118267195]
+offset = Vector2(0, -680)

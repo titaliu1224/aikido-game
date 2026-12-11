@@ -1,6 +1,17 @@
+class_name Enemy
 extends TatamiCharacter
 
-enum State { APPROACH, SHOMEN_UCHI_TELEGRAPH, SHOMEN_UCHI_CUT, RECOVER }
+signal shomen_uchi_impacted(attack_range: float, back_margin: float)
+
+enum State {
+	APPROACH,
+	SHOMEN_UCHI_TELEGRAPH,
+	SHOMEN_UCHI_CUT,
+	RECOVER,
+	IRIMI_NAGE_THROWN,
+	UKEMI_ROLL,
+	UKEMI_RECOVER
+}
 
 # Target and Shomen-uchi 4-frame sequence textures
 @export var player: TatamiCharacter
@@ -9,25 +20,36 @@ enum State { APPROACH, SHOMEN_UCHI_TELEGRAPH, SHOMEN_UCHI_CUT, RECOVER }
 @export var shomen_uchi_cut_texture: Texture2D      # Frame 3: Downward cut landing at shoulder level
 @export var shomen_uchi_retract_texture: Texture2D  # Frame 4: Stepping forward and retracting hands
 
+# Ukemi roll (2 frames) and hanmi stand-up alignment settings
+@export var ukemi_roll_textures: Array[Texture2D] = []
+@export var ukemi_roll_distance: float = 280.0
+@export var ukemi_roll_duration: float = 0.5
+@export var ukemi_stand_offset_x: float = 220.0      # Shift X when switching to centered hanmi so body center matches final roll frame
+@export var ukemi_stand_duration: float = 0.35      # Stationary hanmi pause before approaching again
+
 # Shomen-uchi timing and spacing settings (calibrated at middle lane scale = 0.5)
-@export var min_maai_distance: float = 180.0          # Minimum spacing (maai) so enemy doesn't overlap player
-@export var shomen_uchi_range: float = 320.0          # Effective horizontal reach of Shomen-uchi
-@export var shomen_uchi_step_distance: float = 130.0  # Forward step distance between Frame 3 and Frame 4
-@export var shomen_uchi_raise_duration: float = 0.35  # Frame 1 duration (raising hands)
-@export var shomen_uchi_charge_duration: float = 0.75 # Frame 2 duration (holding before cut)
-@export var shomen_uchi_cut_duration: float = 0.25    # Frame 3 duration (main downward cut)
-@export var shomen_uchi_retract_duration: float = 0.25# Frame 4 duration (retracting pose)
-@export var recover_duration: float = 0.90            # Total cooldown before next action
+@export var min_maai_distance: float = 280.0
+@export var shomen_uchi_range: float = 350.0
+@export var shomen_uchi_step_distance: float = 130.0
+@export var shomen_uchi_raise_duration: float = 0.35
+@export var shomen_uchi_charge_duration: float = 0.75
+@export var shomen_uchi_cut_duration: float = 0.25
+@export var shomen_uchi_retract_duration: float = 0.25
+@export var recover_duration: float = 0.90
 
 var state: State = State.APPROACH
 var state_timer: float = 0.0
+
+# Ukemi roll tracking & active cut tween
+var _roll_dir: float = 1.0
+var _roll_speed_x: float = 0.0
+var _cut_step_tween: Tween
 
 # Dynamic floor telegraph visuals
 var warning_bg: Polygon2D
 var warning_fill: Polygon2D
 
 func _ready() -> void:
-	# Override defaults so enemy always renders 1px behind the player
 	if is_zero_approx(y_offset):
 		y_offset = -1.0
 	super._ready()
@@ -58,29 +80,73 @@ func _process(delta: float) -> void:
 			_process_shomen_uchi_cut(delta)
 		State.RECOVER:
 			_process_recover(delta)
+		State.IRIMI_NAGE_THROWN:
+			pass  # Visuals and duration are driven by CombatManager's TechniqueSprite
+		State.UKEMI_ROLL:
+			_process_ukemi_roll(delta)
+		State.UKEMI_RECOVER:
+			_process_ukemi_recover(delta)
 
 	_clamp_dojo_x()
-
-func _get_depth_ratio() -> float:
-	# Normalize current lane scale against the middle lane (index 1 = 0.5)
-	var base_scale := lane_scales[1] if lane_scales.size() > 1 else 0.5
-	return scale.x / base_scale
-
-func _get_scaled_maai() -> float:
-	return min_maai_distance * _get_depth_ratio()
-
-func _get_scaled_shomen_uchi_range() -> float:
-	return shomen_uchi_range * _get_depth_ratio()
-
-func _get_scaled_step_distance() -> float:
-	return shomen_uchi_step_distance * _get_depth_ratio()
-
-func _facing_sign() -> float:
-	return -1.0 if flip_h else 1.0
 
 func _face_player() -> void:
 	if player:
 		flip_h = (player.position.x < position.x)
+
+func enter_paired_technique() -> void:
+	_hide_warning_visuals()
+	cancel_lane_switch()
+	if _cut_step_tween and _cut_step_tween.is_valid():
+		_cut_step_tween.kill()
+
+	state = State.IRIMI_NAGE_THROWN
+	state_timer = 0.0
+	visible = false
+
+func start_ukemi_roll(roll_dir: float, roll_flip_h: bool, throw_offset_x: float = 0.0) -> void:
+	visible = true
+	state = State.UKEMI_ROLL
+	state_timer = 0.0
+
+	_roll_dir = roll_dir
+	flip_h = roll_flip_h
+
+	var ratio: float = get_depth_ratio()
+	position.x += _roll_dir * throw_offset_x * ratio
+
+	var scaled_roll_dist: float = ukemi_roll_distance * ratio
+	_roll_speed_x = (_roll_dir * scaled_roll_dist) / maxf(ukemi_roll_duration, 0.01)
+
+	if not ukemi_roll_textures.is_empty() and ukemi_roll_textures[0]:
+		texture = ukemi_roll_textures[0]
+
+func _process_ukemi_roll(delta: float) -> void:
+	state_timer += delta
+	position.x += _roll_speed_x * delta
+
+	if not ukemi_roll_textures.is_empty():
+		var frame_duration: float = ukemi_roll_duration / float(ukemi_roll_textures.size())
+		var frame_idx: int = mini(int(state_timer / frame_duration), ukemi_roll_textures.size() - 1)
+		if frame_idx >= 0 and ukemi_roll_textures[frame_idx]:
+			texture = ukemi_roll_textures[frame_idx]
+
+	if state_timer >= ukemi_roll_duration:
+		# Snap position.x to align centered hanmi with the off-center body in the final roll frame
+		position.x += _roll_dir * ukemi_stand_offset_x * get_depth_ratio()
+		state = State.UKEMI_RECOVER
+		state_timer = 0.0
+		anim_timer = 0.0
+		anim_toggle = false
+		if idle_texture:
+			texture = idle_texture
+
+func _process_ukemi_recover(delta: float) -> void:
+	state_timer += delta
+	_play_idle_breath(delta)
+
+	if state_timer >= ukemi_stand_duration:
+		state = State.APPROACH
+		state_timer = 0.0
 
 func _process_approach(delta: float) -> void:
 	if not player:
@@ -89,15 +155,15 @@ func _process_approach(delta: float) -> void:
 
 	_face_player()
 
-	# Align with player's lane first if on a different track
 	if player.current_lane != current_lane and not is_switching_lane():
 		var dir := 1 if player.current_lane > current_lane else -1
 		change_lane(dir)
 
 	var dist_x := position.x - player.position.x
 	var abs_dist := absf(dist_x)
-	var scaled_range := _get_scaled_shomen_uchi_range()
-	var scaled_maai := _get_scaled_maai()
+	var ratio := get_depth_ratio()
+	var scaled_range := shomen_uchi_range * ratio
+	var scaled_maai := min_maai_distance * ratio
 
 	if abs_dist > scaled_range * 0.85:
 		var move_dir := -1.0 if dist_x > 0.0 else 1.0
@@ -125,10 +191,9 @@ func _enter_shomen_uchi_telegraph() -> void:
 	_update_warning_polygons(0.0)
 
 func _process_shomen_uchi_telegraph(delta: float) -> void:
-	# Cancel Shomen-uchi if the player crossed behind the enemy during wind-up
 	if player:
-		var rel_x := (player.position.x - position.x) * _facing_sign()
-		var back_margin := 20.0 * _get_depth_ratio()
+		var rel_x := (player.position.x - position.x) * facing_sign()
+		var back_margin := 20.0 * get_depth_ratio()
 		if rel_x < -back_margin:
 			_hide_warning_visuals()
 			state = State.APPROACH
@@ -154,15 +219,8 @@ func _enter_shomen_uchi_cut() -> void:
 	if shomen_uchi_cut_texture:
 		texture = shomen_uchi_cut_texture
 
-	if player:
-		var ratio := _get_depth_ratio()
-		var rel_x := (player.position.x - position.x) * _facing_sign()
-		var scaled_range := shomen_uchi_range * ratio
-		var back_margin := 20.0 * ratio
-		if player.current_lane == current_lane and rel_x >= -back_margin and rel_x <= scaled_range:
-			print("HIT! Player caught by Shomen-uchi.")
-		else:
-			print("DODGED! Player stepped off the Shomen-uchi line.")
+	var ratio := get_depth_ratio()
+	shomen_uchi_impacted.emit(shomen_uchi_range * ratio, 20.0 * ratio)
 
 func _process_shomen_uchi_cut(delta: float) -> void:
 	state_timer += delta
@@ -175,10 +233,8 @@ func _process_shomen_uchi_cut(delta: float) -> void:
 		elif idle_texture:
 			texture = idle_texture
 
-		# Step forward along facing direction between Frame 3 and Frame 4
-		# Only clamp distance to avoid overlapping if the player is still on the same lane
-		var ratio := _get_depth_ratio()
-		var sign_dir := _facing_sign()
+		var ratio := get_depth_ratio()
+		var sign_dir := facing_sign()
 		var step_dist := shomen_uchi_step_distance * ratio
 		if player and player.current_lane == current_lane:
 			var dist_to_player := (player.position.x - position.x) * sign_dir
@@ -187,8 +243,10 @@ func _process_shomen_uchi_cut(delta: float) -> void:
 				step_dist = minf(step_dist, maxf(0.0, dist_to_player - min_overlap_gap))
 
 		var target_x := clampf(position.x + sign_dir * step_dist, min_x, max_x)
-		var tween := create_tween()
-		tween.tween_property(self, "position:x", target_x, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if _cut_step_tween and _cut_step_tween.is_valid():
+			_cut_step_tween.kill()
+		_cut_step_tween = create_tween()
+		_cut_step_tween.tween_property(self, "position:x", target_x, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 func _process_recover(delta: float) -> void:
 	state_timer += delta
@@ -203,9 +261,9 @@ func _hide_warning_visuals() -> void:
 	warning_fill.visible = false
 
 func _update_warning_polygons(progress: float) -> void:
-	var ratio := _get_depth_ratio()
+	var ratio := get_depth_ratio()
 	var scaled_range := shomen_uchi_range * ratio
-	var local_len := (scaled_range * _facing_sign()) / scale.x
+	var local_len := (scaled_range * facing_sign()) / scale.x
 	var local_half_h := (42.0 * ratio) / scale.y
 	var slant_x := (-local_half_h * perspective_slope)
 
@@ -223,3 +281,4 @@ func _update_warning_polygons(progress: float) -> void:
 		Vector2(fill_len - slant_x, local_half_h),
 		Vector2(-slant_x, local_half_h)
 	])
+	

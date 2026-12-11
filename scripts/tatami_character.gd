@@ -11,8 +11,7 @@ extends Sprite2D
 @export var step_interval: float = 0.3
 @export var idle_interval: float = 0.60
 @export var lane_switch_duration: float = 0.18
-@export var perspective_slope: float = -1
-
+@export var perspective_slope: float = -1.0
 
 # Shared tatami lane coordinates and dojo horizontal bounds
 @export var lane_y_positions: Array[float] = [858.0, 987.0, 1145.0]
@@ -41,6 +40,21 @@ func _process(delta: float) -> void:
 
 func is_switching_lane() -> bool:
 	return not is_zero_approx(pending_shift_x)
+
+func get_depth_ratio() -> float:
+	var base_scale := lane_scales[1] if lane_scales.size() > 1 else 0.5
+	return scale.x / base_scale
+
+func facing_sign() -> float:
+	return -1.0 if flip_h else 1.0
+
+func cancel_lane_switch() -> void:
+	pending_shift_x = 0.0
+	shift_speed_x = 0.0
+	if _lane_tween and _lane_tween.is_valid():
+		_lane_tween.kill()
+	position.y = lane_y_positions[current_lane] + y_offset
+	scale = Vector2.ONE * lane_scales[current_lane]
 
 func _apply_perspective_shift(delta: float) -> void:
 	if is_zero_approx(pending_shift_x):
